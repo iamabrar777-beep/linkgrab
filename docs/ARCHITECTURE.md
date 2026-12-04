@@ -24,3 +24,8 @@ and branch on it in the worker. The api and UI flow stays the same.
 - URLs must be http(s); passed to yt-dlp as an argument array after `--` (no shell).
 - Per-route rate limits, queue-size cap, size and duration caps, job timeouts.
 - Still to add for public launch: SSRF protection (block private/internal IPs), abuse monitoring, a ToS/DMCA page.
+
+## Web app structure
+- `app/page.tsx` home with one card per tool; `app/video`, `app/audio`, `app/transcript` are the tool pages.
+- `components/Tool.tsx` renders a tool page for a given kind; `components/useMedia.ts` holds the lookup/job/polling logic.
+- Adding a tool = a new route, a card on the home page, and a nav entry in `components/Nav.tsx`.

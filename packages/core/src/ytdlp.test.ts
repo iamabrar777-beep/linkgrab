@@ -22,6 +22,10 @@ describe("buildDownloadArgs", () => {
     const args = buildDownloadArgs("mp4", "/tmp/x", url, 4320);
     expect(args[args.indexOf("-S") + 1]).toMatch(/^res:1080,/);
   });
+  it("enables the JS runtime YouTube needs", () => {
+    const args = buildDownloadArgs("mp4", "/tmp/x", url, 480);
+    expect(args[args.indexOf("--js-runtimes") + 1]).toBe("node");
+  });
   it("always puts the URL after a -- separator", () => {
     const args = buildDownloadArgs("mp4", "/tmp/x", url, 480);
     expect(args.slice(-2)).toEqual(["--", url]);

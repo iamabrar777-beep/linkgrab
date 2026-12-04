@@ -20,6 +20,8 @@ const Env = z.object({
   WORKER_CONCURRENCY: z.coerce.number().default(2),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().default(30),
   YTDLP_BIN: z.string().default("yt-dlp"),
+  // YouTube needs a JS runtime to expose all formats. yt-dlp only enables deno by default, so we opt in to node. Set empty to disable.
+  YTDLP_JS_RUNTIME: z.string().default("node"),
 });
 
 export const config = Env.parse(process.env);

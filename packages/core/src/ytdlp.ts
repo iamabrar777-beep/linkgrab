@@ -13,6 +13,11 @@ import { config } from "./config";
 
 const run = promisify(execFile);
 
+/** Flags every yt-dlp call needs. */
+function baseArgs(): string[] {
+  return config.YTDLP_JS_RUNTIME ? ["--js-runtimes", config.YTDLP_JS_RUNTIME] : [];
+}
+
 /** Errors whose message is safe to show to end users. */
 export class MediaError extends Error {}
 
@@ -78,7 +83,7 @@ export function summarizeFormats(formats: RawFormat[] = [], duration?: number) {
 export async function getInfo(url: string): Promise<MediaInfo> {
   const { stdout } = await run(
     config.YTDLP_BIN,
-    ["-J", "--no-playlist", "--no-warnings", "--", url],
+    [...baseArgs(), "-J", "--no-playlist", "--no-warnings", "--", url],
     { timeout: 30_000, maxBuffer: 20 * 1024 * 1024 },
   );
   const d = JSON.parse(stdout);
@@ -111,6 +116,7 @@ export function buildDownloadArgs(
     ];
   }
   return [
+    ...baseArgs(),
     ...formatArgs,
     "--newline",
     "--no-playlist",
