@@ -1,9 +1,20 @@
 "use client";
 import { useEffect, useState } from "react";
-import type { Format, JobView, MediaInfo } from "@linkgrab/shared";
+import type { AudioOption, Format, JobView, MediaInfo, VideoOption } from "@linkgrab/shared";
 
 const fmtDuration = (s?: number) =>
   s ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "";
+
+const fmtSize = (b?: number) => {
+  if (!b) return "";
+  const mb = b / (1024 * 1024);
+  return mb >= 1024 ? `~${(mb / 1024).toFixed(1)} GB` : `~${Math.max(1, Math.round(mb))} MB`;
+};
+
+const videoLabel = (o: VideoOption) =>
+  [o.label, fmtSize(o.sizeBytes), o.tooLarge ? "(too large)" : ""].filter(Boolean).join(" · ");
+const audioLabel = (o: AudioOption) =>
+  [`${o.bitrate} kbps`, fmtSize(o.sizeBytes)].filter(Boolean).join(" · ");
 
 export default function Home() {
   const [url, setUrl] = useState("");
@@ -12,15 +23,20 @@ export default function Home() {
   const [jobId, setJobId] = useState<string | null>(null);
   const [job, setJob] = useState<JobView | null>(null);
   const [error, setError] = useState("");
+  const [videoRes, setVideoRes] = useState<number | null>(null);
+  const [audioBr, setAudioBr] = useState<number>(192);
 
   async function lookup(e: React.FormEvent) {
     e.preventDefault();
     setError(""); setInfo(null); setJob(null); setJobId(null); setLooking(true);
     try {
       const r = await fetch(`/api/info?url=${encodeURIComponent(url.trim())}`);
-      const data = await r.json();
+      const data: MediaInfo & { error?: string } = await r.json();
       if (!r.ok) throw new Error(data.error || "Something went wrong.");
       setInfo(data);
+      // Default: best resolution that fits the size limit, and 192 kbps audio.
+      setVideoRes(data.videoOptions.find((o) => !o.tooLarge)?.res ?? data.videoOptions[0]?.res ?? null);
+      setAudioBr(192);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
@@ -28,13 +44,13 @@ export default function Home() {
     }
   }
 
-  async function start(format: Format) {
+  async function start(format: Format, quality?: number) {
     setError(""); setJob(null);
     try {
       const r = await fetch("/api/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: url.trim(), format }),
+        body: JSON.stringify({ url: url.trim(), format, quality }),
       });
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || "Could not start the download.");
@@ -66,6 +82,7 @@ export default function Home() {
   }, [jobId]);
 
   const busy = !!jobId && job?.state !== "done" && job?.state !== "failed";
+  const selectedVideo = info?.videoOptions.find((o) => o.res === videoRes);
 
   return (
     <main>
@@ -96,9 +113,33 @@ export default function Home() {
               <a className="btn ok" href={`/api/jobs/${job.id}/file`}>Save file</a>
             </div>
           ) : (
-            <div className="actions">
-              <button className="btn" disabled={busy} onClick={() => start("mp4")}>MP4 (video)</button>
-              <button className="btn ok" disabled={busy} onClick={() => start("mp3")}>MP3 (audio)</button>
+            <div className="picks">
+              {info.videoOptions.length > 0 && (
+                <div className="pick">
+                  <label htmlFor="video">Video</label>
+                  <select id="video" value={videoRes ?? ""} disabled={busy} onChange={(e) => setVideoRes(Number(e.target.value))}>
+                    {info.videoOptions.map((o) => (
+                      <option key={o.res} value={o.res} disabled={o.tooLarge}>{videoLabel(o)}</option>
+                    ))}
+                  </select>
+                  <button
+                    className="btn"
+                    disabled={busy || videoRes === null || !!selectedVideo?.tooLarge}
+                    onClick={() => start("mp4", videoRes ?? undefined)}
+                  >
+                    MP4
+                  </button>
+                </div>
+              )}
+              <div className="pick">
+                <label htmlFor="audio">Audio</label>
+                <select id="audio" value={audioBr} disabled={busy} onChange={(e) => setAudioBr(Number(e.target.value))}>
+                  {info.audioOptions.map((o) => (
+                    <option key={o.bitrate} value={o.bitrate}>{audioLabel(o)}</option>
+                  ))}
+                </select>
+                <button className="btn ok" disabled={busy} onClick={() => start("mp3", audioBr)}>MP3</button>
+              </div>
             </div>
           )}
 

@@ -7,6 +7,8 @@ export const QUEUE_NAME = "downloads";
 export interface DownloadJobData {
   url: string;
   format: Format;
+  /** mp4: resolution in p; mp3: bitrate in kbps. */
+  quality?: number;
 }
 export interface DownloadJobResult {
   filePath: string;

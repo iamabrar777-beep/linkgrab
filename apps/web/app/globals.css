@@ -16,3 +16,8 @@ input { flex:1; padding:12px; border-radius:8px; border:1px solid var(--line); b
 .bar { height:8px; background:var(--line); border-radius:4px; overflow:hidden; margin-top:16px; }
 .bar > div { height:100%; background:var(--accent); transition:width .3s; }
 .error { color:var(--bad); }
+.picks { display:grid; gap:12px; margin-top:16px; }
+.pick { display:flex; align-items:center; gap:10px; }
+.pick label { width:56px; color:var(--muted); font-size:14px; }
+select { flex:1; padding:10px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:inherit; font-size:15px; }
+.pick .btn { white-space:nowrap; }

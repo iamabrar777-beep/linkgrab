@@ -20,7 +20,7 @@ const worker = new Worker<DownloadJobData, DownloadJobResult>(
     const dir = jobDir(String(job.id));
     await mkdir(dir, { recursive: true });
     try {
-      return await download(job.data.url, job.data.format, dir, (p) => {
+      return await download(job.data.url, job.data.format, job.data.quality, dir, (p) => {
         void job.updateProgress(p).catch(() => {});
       });
     } catch (err) {

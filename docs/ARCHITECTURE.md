@@ -11,8 +11,8 @@
 - **packages/shared**: types + zod schemas used by both web and server, so the API contract lives in one place.
 
 ## Job flow
-1. `GET /api/info?url=` -> title/thumbnail/duration for the preview.
-2. `POST /api/jobs {url, format}` -> `202 {id}`.
+1. `GET /api/info?url=` -> title/thumbnail/duration plus `videoOptions` / `audioOptions` (resolutions, bitrates, size estimates).
+2. `POST /api/jobs {url, format, quality?}` -> `202 {id}`. `quality` = resolution (mp4) or kbps (mp3).
 3. `GET /api/jobs/:id` (poll) -> `{state, progress, error?, filename?}`.
 4. `GET /api/jobs/:id/file` -> the file. Files are deleted after FILE_TTL_MINUTES.
 

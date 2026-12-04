@@ -14,6 +14,7 @@ const Env = z.object({
   STORAGE_DIR: z.string().default(path.join(os.tmpdir(), "linkgrab-files")),
   FILE_TTL_MINUTES: z.coerce.number().default(30),
   MAX_FILESIZE: z.string().default("500M"),
+  MAX_VIDEO_HEIGHT: z.coerce.number().default(1080),
   MAX_DURATION_SECONDS: z.coerce.number().default(3 * 60 * 60),
   MAX_QUEUE_SIZE: z.coerce.number().default(50),
   WORKER_CONCURRENCY: z.coerce.number().default(2),
