@@ -19,9 +19,10 @@ h2 { font-size: 18px; margin: 0 0 4px; letter-spacing: -.01em; }
 .bar-row { display: flex; align-items: center; justify-content: space-between; height: 64px; }
 .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -.02em; text-decoration: none; }
 .nav { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }
-.nav a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 10px; text-decoration: none; color: var(--muted); font-size: 15px; }
-.nav a:hover, .nav a.active { color: var(--ink); background: #f0efed; }
-.badge { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: #f0efed; color: var(--muted); vertical-align: middle; }
+.nav a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; text-decoration: none; color: var(--ink); font-size: 15px; font-weight: 500; }
+.nav a:hover { background: #f0efed; }
+.nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.badge { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: #ebe9e6; color: #52525b; vertical-align: middle; }
 .site-footer { padding-top: 48px; padding-bottom: 48px; color: var(--muted); font-size: 14px; }
 
 /* home */
