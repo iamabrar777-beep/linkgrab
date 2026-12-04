@@ -1,0 +1,35 @@
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  api:
+    build: { context: ., dockerfile: docker/server.Dockerfile }
+    command: npm run start -w @linkgrab/api
+    environment: &env
+      REDIS_URL: redis://redis:6379
+      STORAGE_DIR: /data/files
+    volumes: [files:/data/files]
+    ports: ["4000:4000"]
+    depends_on: [redis]
+    restart: unless-stopped
+
+  worker:
+    build: { context: ., dockerfile: docker/server.Dockerfile }
+    command: npm run start -w @linkgrab/worker
+    environment: *env
+    volumes: [files:/data/files]
+    depends_on: [redis]
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+      args: { API_URL: "http://api:4000" }
+    ports: ["3000:3000"]
+    depends_on: [api]
+    restart: unless-stopped
+
+volumes:
+  files:

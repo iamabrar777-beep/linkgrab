@@ -1,0 +1,36 @@
+import { Queue, type ConnectionOptions } from "bullmq";
+import type { Format } from "@linkgrab/shared";
+import { config } from "./config";
+
+export const QUEUE_NAME = "downloads";
+
+export interface DownloadJobData {
+  url: string;
+  format: Format;
+}
+export interface DownloadJobResult {
+  filePath: string;
+  filename: string;
+}
+
+export function redisConnection(): ConnectionOptions {
+  const u = new URL(config.REDIS_URL);
+  return {
+    host: u.hostname,
+    port: Number(u.port || 6379),
+    username: u.username || undefined,
+    password: u.password || undefined,
+    maxRetriesPerRequest: null,
+  };
+}
+
+export function createQueue() {
+  return new Queue<DownloadJobData, DownloadJobResult>(QUEUE_NAME, {
+    connection: redisConnection(),
+    defaultJobOptions: {
+      attempts: 1,
+      removeOnComplete: { age: 3600 },
+      removeOnFail: { age: 3600 },
+    },
+  });
+}

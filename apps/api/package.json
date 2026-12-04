@@ -1,0 +1,18 @@
+{
+  "name": "@linkgrab/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@fastify/rate-limit": "^10.1.0",
+    "@linkgrab/core": "*",
+    "@linkgrab/shared": "*",
+    "fastify": "^5.0.0",
+    "tsx": "^4.19.0"
+  }
+}
