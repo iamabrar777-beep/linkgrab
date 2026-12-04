@@ -5,7 +5,18 @@ export interface Cue {
   text: string;
 }
 
-export interface TranscriptData {
+/** What the worker saves and the API returns for a finished transcript job. */
+export interface TranscriptResult {
+  title: string;
+  thumbnail?: string;
+  uploader?: string;
+  duration?: number;
+  /** Language code of the transcript, e.g. "hi". */
+  lang: string;
+  /** Human-readable language, e.g. "Hindi". */
+  langName: string;
+  /** Where the text came from: the creator's captions or YouTube's auto-generated ones. */
+  source: "uploaded" | "auto";
   cues: Cue[];
 }
 

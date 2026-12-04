@@ -1,28 +1,53 @@
 import { describe, expect, it } from "vitest";
-import { dedupeCues, parseJson3, parseTimedText, summarizeCaptions } from "./captions";
+import { chooseCaption, dedupeCues, parseJson3, parseTimedText, summarizeCaptions } from "./captions";
 
 describe("summarizeCaptions", () => {
-  it("lists uploaded tracks first", () => {
+  it("lists uploaded tracks with readable names", () => {
     const t = summarizeCaptions({ en: [{}], bn: [{}] }, {});
-    expect(t.map((x) => [x.lang, x.kind])).toEqual([["bn", "uploaded"], ["en", "uploaded"]]);
+    expect(t.map((x) => [x.lang, x.kind])).toEqual([["en", "uploaded"], ["bn", "uploaded"]]);
     expect(t.find((x) => x.lang === "bn")?.name).toBe("Bangla");
   });
-  it("treats xx-orig as auto-generated and the rest as translations", () => {
-    const t = summarizeCaptions({}, { "en-orig": [{}], en: [{}], bn: [{}], fr: [{}] });
-    expect(t.find((x) => x.lang === "en-orig")?.kind).toBe("auto");
-    expect(t.find((x) => x.lang === "bn")?.kind).toBe("translated");
-    expect(t.some((x) => x.lang === "en")).toBe(false); // same as the original, hidden
-    expect(t[0]?.lang).toBe("en-orig");
+  it("keeps the spoken-language auto track and ignores machine translations", () => {
+    const t = summarizeCaptions({}, { "hi-orig": [{}], hi: [{}], en: [{}], bn: [{}] });
+    expect(t.map((x) => [x.lang, x.kind])).toEqual([["hi-orig", "auto"]]);
   });
-  it("treats automatic tracks as translations when uploaded captions exist", () => {
-    const t = summarizeCaptions({ en: [{}] }, { en: [{}], bn: [{}] });
-    expect(t.map((x) => [x.lang, x.kind])).toEqual([["en", "uploaded"], ["bn", "translated"]]);
+  it("ignores automatic translations of uploaded captions", () => {
+    const t = summarizeCaptions({ en: [{}] }, { en: [{}], bn: [{}], fr: [{}] });
+    expect(t.map((x) => x.lang)).toEqual(["en"]);
   });
-  it("labels plain automatic tracks as auto when nothing else exists", () => {
+  it("treats plain automatic tracks as auto when nothing else exists", () => {
     expect(summarizeCaptions(null, { en: [{}] })[0]?.kind).toBe("auto");
   });
   it("ignores live chat and returns [] when there is nothing", () => {
     expect(summarizeCaptions({ live_chat: [{}] }, undefined)).toEqual([]);
+  });
+});
+
+describe("chooseCaption", () => {
+  const up = (lang: string) => ({ lang, name: lang, kind: "uploaded" as const });
+  const auto = (lang: string) => ({ lang, name: lang, kind: "auto" as const });
+
+  it("prefers the creator's captions in the spoken language", () => {
+    expect(chooseCaption([up("en"), auto("en-orig")])?.kind).toBe("uploaded");
+  });
+  it("uses the auto track of the spoken language when there are no uploaded captions", () => {
+    expect(chooseCaption([auto("hi-orig")])).toEqual(auto("hi-orig"));
+  });
+  it("does not use uploaded captions in a different language than the spoken one", () => {
+    // Hindi video, creator only uploaded English subtitles: use the Hindi auto track.
+    expect(chooseCaption([up("en"), auto("hi-orig")])?.lang).toBe("hi-orig");
+  });
+  it("returns null (generate instead) when no track matches the spoken language", () => {
+    expect(chooseCaption([up("en")], "hi")).toBeNull();
+  });
+  it("matches regional variants like en-US to en", () => {
+    expect(chooseCaption([up("en-US")], "en")?.lang).toBe("en-US");
+  });
+  it("falls back to uploaded captions when the spoken language is unknown", () => {
+    expect(chooseCaption([up("fr")])?.lang).toBe("fr");
+  });
+  it("returns null when there are no tracks", () => {
+    expect(chooseCaption([])).toBeNull();
   });
 });
 

@@ -24,4 +24,7 @@ describe("CreateJobSchema", () => {
     expect(CreateJobSchema.safeParse({ url, format: "mp4", quality: 5 }).success).toBe(false);
     expect(CreateJobSchema.safeParse({ url, format: "mp4", quality: 720.5 }).success).toBe(false);
   });
+  it("accepts a transcript job with nothing else", () => {
+    expect(CreateJobSchema.safeParse({ url, format: "transcript" }).success).toBe(true);
+  });
 });

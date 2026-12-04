@@ -17,11 +17,15 @@
 4. `GET /api/jobs/:id/file` -> the file. Files are deleted after FILE_TTL_MINUTES.
 
 ## Transcript flow
-1. `/api/info` also returns `captions`: tracks the video offers (`uploaded`, `auto`, `translated`).
-2. `POST /api/jobs {url, format:"transcript", lang, captionKind}`: the worker runs yt-dlp with `--skip-download`,
-   parses json3/vtt/srt into cues (removing rolling duplicates), and writes `transcript.json`.
-3. `GET /api/jobs/:id/transcript` returns `{cues}`. The browser renders text/SRT itself (`packages/shared/src/transcript.ts`),
-   so the timestamp toggle, copy, and downloads need no extra requests.
+1. `POST /api/jobs {url, format:"transcript"}`. No language choice: the server picks the source itself.
+2. The worker looks the video up, then `chooseCaption` picks the track in the **spoken** language:
+   the creator's captions if they exist in that language, else YouTube's auto-generated captions for it.
+   Machine translations are never used. If nothing matches, the job fails with a friendly message
+   (stage 2 will generate a transcript from the audio here instead).
+3. The worker parses json3/vtt/srt into cues (removing rolling duplicates) and writes `transcript.json`
+   (title, language, source, cues).
+4. `GET /api/jobs/:id/transcript` returns it. The browser renders text/SRT itself
+   (`packages/shared/src/transcript.ts`), so the timestamp toggle, copy, and downloads need no extra requests.
 
 ## Adding a feature (e.g. a new tool)
 Add a value to `FORMATS`/a new job type in `shared`, handle it in `core` (new processor next to `ytdlp.ts`),

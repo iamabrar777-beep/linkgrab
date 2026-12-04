@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import type { CaptionKind, CreateJobInput, Format, JobView, MediaInfo } from "@linkgrab/shared";
+import type { CreateJobInput, Format, JobView, MediaInfo } from "@linkgrab/shared";
 
 /** All the lookup / job / polling logic, shared by every tool page. */
 export function useMedia() {
@@ -49,10 +49,7 @@ export function useMedia() {
     [createJob],
   );
 
-  const startTranscript = useCallback(
-    (lang: string, captionKind: CaptionKind) => createJob({ format: "transcript", lang, captionKind }),
-    [createJob],
-  );
+  const startTranscript = useCallback(() => createJob({ format: "transcript" }), [createJob]);
 
   const reset = useCallback(() => {
     setUrl(""); setInfo(null); setJob(null); setJobId(null); setError("");

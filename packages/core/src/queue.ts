@@ -1,5 +1,5 @@
 import { Queue, type ConnectionOptions } from "bullmq";
-import type { CaptionKind, JobFormat } from "@linkgrab/shared";
+import type { JobFormat } from "@linkgrab/shared";
 import { config } from "./config";
 
 export const QUEUE_NAME = "downloads";
@@ -9,9 +9,6 @@ export interface DownloadJobData {
   format: JobFormat;
   /** mp4: resolution in p; mp3: bitrate in kbps. */
   quality?: number;
-  /** Transcript jobs only. */
-  lang?: string;
-  captionKind?: CaptionKind;
 }
 export interface DownloadJobResult {
   filePath: string;

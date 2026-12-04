@@ -1,59 +1,66 @@
 import { execFile } from "node:child_process";
-import { readdir, writeFile } from "node:fs/promises";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { CaptionKind, CaptionTrack, Cue } from "@linkgrab/shared";
-import { baseArgs, MediaError } from "./common";
+import type { CaptionKind, CaptionTrack, Cue, TranscriptResult } from "@linkgrab/shared";
+import { baseArgs, fetchRawInfo, MediaError } from "./common";
 import { config } from "./config";
 
 const run = promisify(execFile);
 
 type TrackMap = Record<string, unknown> | null | undefined;
 
-/** Turn yt-dlp's `subtitles` / `automatic_captions` into a clean list of choices. */
-export function summarizeCaptions(subtitles: TrackMap, automatic: TrackMap): CaptionTrack[] {
-  let names: Intl.DisplayNames | null = null;
-  try {
-    names = new Intl.DisplayNames(["en"], { type: "language" });
-  } catch {
-    /* fall back to codes */
-  }
-  const nameOf = (code: string) => {
-    const base = code.replace(/-orig$/, "");
-    try {
-      return names?.of(base) ?? base;
-    } catch {
-      return base;
-    }
-  };
+const baseLang = (code: string) => (code.replace(/-orig$/, "").split("-")[0] ?? code).toLowerCase();
 
+function languageName(code: string): string {
+  const base = code.replace(/-orig$/, "");
+  try {
+    return new Intl.DisplayNames(["en"], { type: "language" }).of(base) ?? base;
+  } catch {
+    return base;
+  }
+}
+
+/**
+ * The caption tracks a video really has: the creator's uploaded captions, and YouTube's
+ * auto-generated captions of the spoken language ("xx-orig"). Machine translations are ignored.
+ */
+export function summarizeCaptions(subtitles: TrackMap, automatic: TrackMap): CaptionTrack[] {
   const keys = (m: TrackMap) => Object.keys(m ?? {}).filter((k) => k !== "live_chat");
   const manual = keys(subtitles);
   const auto = keys(automatic);
-  const manualSet = new Set(manual);
   const tracks: CaptionTrack[] = [];
-  const add = (lang: string, kind: CaptionKind) => tracks.push({ lang, name: nameOf(lang), kind });
+  const add = (lang: string, kind: CaptionKind) => tracks.push({ lang, name: languageName(lang), kind });
 
   manual.forEach((k) => add(k, "uploaded"));
 
   const orig = auto.filter((k) => k.endsWith("-orig"));
   if (orig.length) {
-    // "xx-orig" is the speech-recognition track; the other keys are machine translations of it.
-    const origBases = new Set(orig.map((k) => k.replace(/-orig$/, "")));
     orig.forEach((k) => add(k, "auto"));
-    auto
-      .filter((k) => !k.endsWith("-orig") && !origBases.has(k) && !manualSet.has(k))
-      .forEach((k) => add(k, "translated"));
-  } else if (manual.length) {
-    // Captions exist, so the automatic ones are translations of them.
-    auto.filter((k) => !manualSet.has(k)).forEach((k) => add(k, "translated"));
-  } else {
+  } else if (manual.length === 0) {
+    // No captions anywhere else, so these are the video's own automatic captions.
     auto.forEach((k) => add(k, "auto"));
   }
+  return tracks;
+}
 
-  const order: Record<CaptionKind, number> = { uploaded: 0, auto: 1, translated: 2 };
-  return tracks.sort((a, b) => order[a.kind] - order[b.kind] || a.name.localeCompare(b.name));
+/**
+ * Pick the caption track in the language that is actually spoken.
+ * Returns null when there isn't one (the video should be transcribed from its audio instead).
+ */
+export function chooseCaption(tracks: CaptionTrack[], spoken?: string | null): CaptionTrack | null {
+  const uploaded = tracks.filter((t) => t.kind === "uploaded");
+  const auto = tracks.filter((t) => t.kind === "auto");
+  const orig = auto.find((t) => t.lang.endsWith("-orig"));
+
+  // YouTube's speech recognition tells us the spoken language; otherwise trust the metadata.
+  const spokenBase = orig ? baseLang(orig.lang) : spoken ? baseLang(spoken) : null;
+  if (spokenBase) {
+    const matches = (t: CaptionTrack) => baseLang(t.lang) === spokenBase;
+    return uploaded.find(matches) ?? orig ?? auto.find(matches) ?? null;
+  }
+  // Spoken language unknown: use the creator's captions, or a single automatic track.
+  return uploaded[0] ?? (auto.length === 1 ? (auto[0] as CaptionTrack) : null);
 }
 
 // ---------- parsing ----------
@@ -129,18 +136,8 @@ export function parseCaptionFile(filename: string, raw: string): Cue[] {
 
 // ---------- fetching ----------
 
-export interface TranscriptResult {
-  filePath: string;
-  filename: string;
-}
-
-/** Download one caption track with yt-dlp, parse it, and save `transcript.json` in `dir`. */
-export async function fetchTranscript(
-  url: string,
-  lang: string,
-  kind: CaptionKind,
-  dir: string,
-): Promise<TranscriptResult> {
+/** Download one caption track with yt-dlp and parse it into cues. */
+export async function fetchCues(url: string, lang: string, kind: CaptionKind, dir: string): Promise<Cue[]> {
   const args = [
     ...baseArgs(),
     "--skip-download",
@@ -161,17 +158,55 @@ export async function fetchTranscript(
     if (/429|Too Many Requests/i.test(detail)) {
       throw new MediaError("YouTube is limiting caption requests right now. Please try again in a minute.");
     }
-    throw new MediaError("Couldn't get captions for that language.");
+    throw new MediaError("Couldn't get the captions for this video.");
   }
 
   const files = await readdir(dir);
   const pick = ["json3", "vtt", "srt"].map((ext) => files.find((f) => f.endsWith(`.${ext}`))).find(Boolean);
-  if (!pick) throw new MediaError("No captions were found for that language.");
+  if (!pick) throw new MediaError("No captions were found for this video.");
 
   const cues = parseCaptionFile(pick, await readFile(path.join(dir, pick), "utf8"));
-  if (cues.length === 0) throw new MediaError("The captions for that language are empty.");
+  if (cues.length === 0) throw new MediaError("The captions for this video are empty.");
+  return cues;
+}
 
+export interface TranscriptFile {
+  filePath: string;
+  filename: string;
+}
+
+/**
+ * Transcript job: look the video up, pick the caption track in the spoken language,
+ * fetch it, and save `transcript.json` (metadata + cues) in `dir`.
+ */
+export async function buildTranscript(url: string, dir: string): Promise<TranscriptFile> {
+  let info;
+  try {
+    info = await fetchRawInfo(url);
+  } catch (err) {
+    console.error(err);
+    throw new MediaError("Couldn't read that link. It may be private, unsupported, or blocked.");
+  }
+
+  const track = chooseCaption(summarizeCaptions(info.subtitles, info.automatic_captions), info.language);
+  if (!track) {
+    throw new MediaError(
+      "This video has no captions we can use. Generating a transcript from the audio is coming soon.",
+    );
+  }
+
+  const cues = await fetchCues(url, track.lang, track.kind, dir);
+  const result: TranscriptResult = {
+    title: info.title ?? "Untitled",
+    thumbnail: info.thumbnail,
+    uploader: info.uploader,
+    duration: info.duration,
+    lang: track.lang.replace(/-orig$/, ""),
+    langName: track.name,
+    source: track.kind,
+    cues,
+  };
   const filePath = path.join(dir, "transcript.json");
-  await writeFile(filePath, JSON.stringify({ cues }));
+  await writeFile(filePath, JSON.stringify(result));
   return { filePath, filename: "transcript.json" };
 }

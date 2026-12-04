@@ -6,7 +6,7 @@ import {
   cleanupExpired,
   config,
   download,
-  fetchTranscript,
+  buildTranscript,
   jobDir,
   redisConnection,
   type DownloadJobData,
@@ -21,11 +21,8 @@ const worker = new Worker<DownloadJobData, DownloadJobResult>(
     const dir = jobDir(String(job.id));
     await mkdir(dir, { recursive: true });
     try {
-      const { url, format, quality, lang, captionKind } = job.data;
-      if (format === "transcript") {
-        if (!lang || !captionKind) throw new MediaError("Pick a caption language first.");
-        return await fetchTranscript(url, lang, captionKind, dir);
-      }
+      const { url, format, quality } = job.data;
+      if (format === "transcript") return await buildTranscript(url, dir);
       return await download(url, format, quality, dir, (p) => {
         void job.updateProgress(p).catch(() => {});
       });
