@@ -1,7 +1,7 @@
 import rateLimit from "@fastify/rate-limit";
 import Fastify from "fastify";
 import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { config, createQueue, getInfo, isInsideStorage } from "@linkgrab/core";
 import { CreateJobSchema, UrlSchema, type JobState, type JobView } from "@linkgrab/shared";
 
@@ -77,7 +77,9 @@ app.get("/api/jobs/:id/file", async (req, reply) => {
   if (!job || !result || (await job.getState()) !== "completed") {
     return reply.code(404).send({ error: "File not ready." });
   }
-  if (!isInsideStorage(result.filePath)) return reply.code(404).send({ error: "File not found." });
+  if (!isInsideStorage(result.filePath) || result.filename === "transcript.json") {
+    return reply.code(404).send({ error: "File not found." });
+  }
   try {
     const s = await stat(result.filePath);
     const ext = result.filename.slice(result.filename.lastIndexOf(".")).toLowerCase();
@@ -92,6 +94,22 @@ app.get("/api/jobs/:id/file", async (req, reply) => {
     return reply.send(createReadStream(result.filePath));
   } catch {
     return reply.code(410).send({ error: "This file has expired. Please download it again." });
+  }
+});
+
+// 5) Transcript jobs return their cues as JSON (the browser renders text / SRT itself).
+app.get("/api/jobs/:id/transcript", async (req, reply) => {
+  const id = (req.params as { id: string }).id;
+  const job = ID.test(id) ? await queue.getJob(id) : undefined;
+  const result = job?.returnvalue;
+  if (!job || !result || result.filename !== "transcript.json" || (await job.getState()) !== "completed") {
+    return reply.code(404).send({ error: "Transcript not ready." });
+  }
+  if (!isInsideStorage(result.filePath)) return reply.code(404).send({ error: "Transcript not found." });
+  try {
+    return JSON.parse(await readFile(result.filePath, "utf8"));
+  } catch {
+    return reply.code(410).send({ error: "This transcript has expired. Please fetch it again." });
   }
 });
 

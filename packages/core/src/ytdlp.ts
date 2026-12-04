@@ -9,17 +9,11 @@ import {
   type MediaInfo,
   type VideoOption,
 } from "@linkgrab/shared";
+import { summarizeCaptions } from "./captions";
+import { baseArgs, MediaError } from "./common";
 import { config } from "./config";
 
 const run = promisify(execFile);
-
-/** Flags every yt-dlp call needs. */
-function baseArgs(): string[] {
-  return config.YTDLP_JS_RUNTIME ? ["--js-runtimes", config.YTDLP_JS_RUNTIME] : [];
-}
-
-/** Errors whose message is safe to show to end users. */
-export class MediaError extends Error {}
 
 /** "500M" -> bytes. Unknown formats mean "no limit". */
 export function parseSize(s: string): number {
@@ -93,6 +87,7 @@ export async function getInfo(url: string): Promise<MediaInfo> {
     duration: d.duration,
     uploader: d.uploader,
     ...summarizeFormats(d.formats, d.duration),
+    captions: summarizeCaptions(d.subtitles, d.automatic_captions),
   };
 }
 

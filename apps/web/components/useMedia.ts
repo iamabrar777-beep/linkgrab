@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import type { Format, JobView, MediaInfo } from "@linkgrab/shared";
+import type { CaptionKind, CreateJobInput, Format, JobView, MediaInfo } from "@linkgrab/shared";
 
 /** All the lookup / job / polling logic, shared by every tool page. */
 export function useMedia() {
@@ -25,14 +25,14 @@ export function useMedia() {
     }
   }, [url]);
 
-  const start = useCallback(
-    async (format: Format, quality?: number) => {
+  const createJob = useCallback(
+    async (body: Omit<CreateJobInput, "url">) => {
       setError(""); setJob(null);
       try {
         const r = await fetch("/api/jobs", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url: url.trim(), format, quality }),
+          body: JSON.stringify({ url: url.trim(), ...body }),
         });
         const data = await r.json();
         if (!r.ok) throw new Error(data.error || "Could not start the download.");
@@ -42,6 +42,16 @@ export function useMedia() {
       }
     },
     [url],
+  );
+
+  const start = useCallback(
+    (format: Format, quality?: number) => createJob({ format, quality }),
+    [createJob],
+  );
+
+  const startTranscript = useCallback(
+    (lang: string, captionKind: CaptionKind) => createJob({ format: "transcript", lang, captionKind }),
+    [createJob],
   );
 
   const reset = useCallback(() => {
@@ -70,5 +80,5 @@ export function useMedia() {
   }, [jobId]);
 
   const busy = !!jobId && job?.state !== "done" && job?.state !== "failed";
-  return { url, setUrl, info, looking, job, error, busy, lookup, start, reset };
+  return { url, setUrl, info, looking, job, error, busy, lookup, start, startTranscript, reset };
 }

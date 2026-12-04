@@ -5,7 +5,7 @@ import { AudioIcon, TranscriptIcon, VideoIcon } from "@/components/icons";
 const tools: { href: string; title: string; text: string; icon: ReactNode; soon?: boolean }[] = [
   { href: "/video", title: "Video", text: "Download as MP4 in the resolution you choose.", icon: <VideoIcon /> },
   { href: "/audio", title: "Audio", text: "Extract the sound as MP3 at 128, 192, or 320 kbps.", icon: <AudioIcon /> },
-  { href: "/transcript", title: "Transcript", text: "Get the captions as text or subtitles.", icon: <TranscriptIcon />, soon: true },
+  { href: "/transcript", title: "Transcript", text: "Read or copy the text, or save it as TXT or SRT, in the language you choose.", icon: <TranscriptIcon /> },
 ];
 
 export default function Home() {

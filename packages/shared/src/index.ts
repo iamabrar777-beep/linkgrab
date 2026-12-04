@@ -4,6 +4,15 @@ export const FORMATS = ["mp3", "mp4"] as const;
 export const FormatSchema = z.enum(FORMATS);
 export type Format = z.infer<typeof FormatSchema>;
 
+/** Everything a job can produce. */
+export const JOB_FORMATS = ["mp3", "mp4", "transcript"] as const;
+export const JobFormatSchema = z.enum(JOB_FORMATS);
+export type JobFormat = z.infer<typeof JobFormatSchema>;
+
+export const CaptionKindSchema = z.enum(["uploaded", "auto", "translated"]);
+export type CaptionKind = z.infer<typeof CaptionKindSchema>;
+export const LangSchema = z.string().regex(/^[A-Za-z0-9-]{2,24}$/);
+
 /** MP3 bitrates (kbps) users can choose from. */
 export const AUDIO_BITRATES = [320, 192, 128] as const;
 
@@ -21,10 +30,19 @@ export const UrlSchema = z
 export const CreateJobSchema = z
   .object({
     url: UrlSchema,
-    format: FormatSchema,
+    format: JobFormatSchema,
     quality: z.number().int().positive().optional(),
+    /** Transcript jobs: the caption track key (e.g. "en", "en-orig", "bn") and its kind. */
+    lang: LangSchema.optional(),
+    captionKind: CaptionKindSchema.optional(),
   })
   .superRefine((v, ctx) => {
+    if (v.format === "transcript") {
+      if (!v.lang || !v.captionKind) {
+        ctx.addIssue({ code: "custom", path: ["lang"], message: "A caption language is required." });
+      }
+      return;
+    }
     if (v.quality === undefined) return;
     const ok =
       v.format === "mp3"
@@ -59,6 +77,14 @@ export interface AudioOption {
   sizeBytes?: number;
 }
 
+export interface CaptionTrack {
+  /** Exact key yt-dlp uses, e.g. "en", "en-orig", "bn". */
+  lang: string;
+  /** Human-readable language name, e.g. "Bangla". */
+  name: string;
+  kind: CaptionKind;
+}
+
 export interface MediaInfo {
   title: string;
   thumbnail?: string;
@@ -67,4 +93,8 @@ export interface MediaInfo {
   /** Empty for audio-only sources. */
   videoOptions: VideoOption[];
   audioOptions: AudioOption[];
+  /** Caption tracks: uploaded, auto-generated, and auto-translated. Empty if none. */
+  captions: CaptionTrack[];
 }
+
+export * from "./transcript";

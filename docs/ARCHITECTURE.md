@@ -16,7 +16,14 @@
 3. `GET /api/jobs/:id` (poll) -> `{state, progress, error?, filename?}`.
 4. `GET /api/jobs/:id/file` -> the file. Files are deleted after FILE_TTL_MINUTES.
 
-## Adding a feature (e.g. transcripts)
+## Transcript flow
+1. `/api/info` also returns `captions`: tracks the video offers (`uploaded`, `auto`, `translated`).
+2. `POST /api/jobs {url, format:"transcript", lang, captionKind}`: the worker runs yt-dlp with `--skip-download`,
+   parses json3/vtt/srt into cues (removing rolling duplicates), and writes `transcript.json`.
+3. `GET /api/jobs/:id/transcript` returns `{cues}`. The browser renders text/SRT itself (`packages/shared/src/transcript.ts`),
+   so the timestamp toggle, copy, and downloads need no extra requests.
+
+## Adding a feature (e.g. a new tool)
 Add a value to `FORMATS`/a new job type in `shared`, handle it in `core` (new processor next to `ytdlp.ts`),
 and branch on it in the worker. The api and UI flow stays the same.
 

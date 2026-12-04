@@ -2,10 +2,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const items = [
+const items: { href: string; label: string; soon?: boolean }[] = [
   { href: "/video", label: "Video" },
   { href: "/audio", label: "Audio" },
-  { href: "/transcript", label: "Transcript", soon: true },
+  { href: "/transcript", label: "Transcript" },
 ];
 
 export default function Nav() {
